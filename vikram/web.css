@@ -1,0 +1,46 @@
+:root{--bg:#070d19;--side:#0b1324;--panel:#101c31;--panel2:#182b45;--border:#283e5a;--accent:#80cfff;--accent2:#e93b51}
+.mark{width:46px;height:49px;object-fit:cover;object-position:50% 38%;border-radius:14px;border:2px solid #ff4152;box-shadow:0 0 20px #ee243544}
+body:not(.light){background:radial-gradient(ellipse at 90% 18%,#122d50,transparent 55%),radial-gradient(ellipse at 12% 80%,#340f20,transparent 50%),var(--bg);background-attachment:fixed}
+body:not(.light) .primary,.hero .primary{background:linear-gradient(120deg,#f43246,#bc0e30);color:white;box-shadow:0 6px 18px #bd112c44}
+.hero{isolation:isolate;background:linear-gradient(115deg,#071022,#153960);border-color:#36547a;min-height:390px}
+.hero video{position:absolute;right:0;top:0;width:58%;height:100%;object-fit:cover;object-position:50% 43%;transition:transform .5s ease-out;z-index:-2}
+.hero:before{z-index:-1;background:linear-gradient(90deg,#080f21 1%,#09162b 42%,transparent 68%),linear-gradient(0deg,#070e1d88,transparent 35%)}
+.hero canvas{width:100%;height:100%;inset:0;pointer-events:none;opacity:.8}
+.hero h2 em{color:#ff4158;text-shadow:0 4px 0 #77112c,0 0 25px #ed183d44}
+.hero .eyebrow,.hero .secondary,.nav-item.active{color:#abe0ff;background:#122748;border-color:#315d87}
+.pause{position:absolute;right:13px;bottom:13px;color:white;background:#071125cc;border:1px solid #ffffff55;padding:8px 12px;border-radius:20px;font-size:13px;z-index:4}
+.resources{border-color:#395883}.card:before{background:repeating-conic-gradient(#72caff40 0deg 1deg,transparent 1deg 24deg),repeating-radial-gradient(transparent 0 13px,#72caff33 14px 15px);transform:none}
+.card:hover{transform:perspective(650px) rotateX(5deg) rotateY(-4deg) translateY(-5px);box-shadow:0 15px 32px #0005,0 0 22px #287ae533}
+.freeze *{animation:none!important;transition:none!important}
+@media(max-width:680px){.hero{padding:24px 20px 285px}.hero-text{max-width:100%}.hero video{width:100%;height:340px;top:auto;bottom:0;object-position:center 42%}.hero:before{background:linear-gradient(180deg,#09162b calc(100% - 335px),transparent calc(100% - 210px))}.hero canvas{height:310px;top:auto;bottom:0}.hero h2{font-size:38px}}
+.mark{width:50px;height:54px;border:none;box-shadow:none;filter:drop-shadow(0 0 6px #fe163755)}
+body:not(.light){--panel:#0d1626;--panel2:#142238;--border:#233753;--accent:#8bddff;--side:#090f1d;--bg:#060b14;background:radial-gradient(ellipse at 85% 15%,#102b4f,transparent 55%),#060b14}
+body:not(.light) aside{background:linear-gradient(170deg,#101d33,#070c18 55%,#230d1b)}
+.hero{background:radial-gradient(ellipse at 76% 50%,#65162a,transparent 29%),radial-gradient(ellipse at 78% 54%,#123b65,#080f20 57%);border:1px solid #36506c;box-shadow:inset 0 1px #91d6ff44,0 18px 40px #0004}
+.hero:before{background:repeating-linear-gradient(125deg,transparent 0 24px,#72b8ff08 25px 26px)}
+.hero canvas{width:49%;height:100%;right:0;left:auto;opacity:1;top:0;bottom:auto}
+.hero .eyebrow{background:none;border:0;padding:0;letter-spacing:3px}
+.hero h2{font-weight:800}.hero h2 em{color:#ff4154;text-shadow:0 3px #80142c}
+.pause{font-size:12px;padding:6px 10px}
+body:not(.light) :is(.panel,.card,.stat,dialog){background:linear-gradient(130deg,#14243a,#0a1222 80%);box-shadow:inset 0 1px #a4deff19,0 8px 20px #0003}
+.panel,.card,.stat{border-radius:15px;border-top:2px solid #3d648b}
+.panel:nth-child(even),.stat:nth-child(2),.card:nth-child(even){border-top-color:#d33750}
+.nav-item.active,.tab.active{border-left:3px solid #ff334d;background:#244b782e}
+.avatar{background:linear-gradient(140deg,#ed2346,#591033);color:white}
+body:not(.light) .editor,body:not(.light) .output{background:#040b14;color:#a4ecff;box-shadow:inset 0 3px 15px #0009}
+.primary,.secondary,.stat,.panel{transition:transform .25s,box-shadow .25s}
+body:not(.freeze) :is(.primary,.secondary,.stat):hover{transform:perspective(550px) translateY(-3px) rotateX(4deg);box-shadow:0 8px 24px #2275db40}
+.profile{flex-wrap:wrap}.profile>span{color:var(--accent);font-weight:bold}
+@media(max-width:680px){.hero canvas{width:100%;height:280px;bottom:0;top:auto}.hero{background:radial-gradient(ellipse at 50% 77%,#66152a,#10294a 26%,#080f20 55%)}}
+@media(prefers-reduced-motion:reduce){.card:hover,.stat:hover{transform:none!important}}
+.brand .mark{object-fit:cover;object-position:center;border-radius:12px;width:49px;height:45px;filter:none}
+.hero{background:#080f20;padding-right:0}
+.hero .hero-text{max-width:44%}
+.hero .ruby{position:absolute;width:56%;right:0;top:0;height:100%;object-fit:contain;mask-image:linear-gradient(90deg,transparent,#000 13%);z-index:0}
+@media(max-width:850px){.hero{padding:24px 22px 0;display:block}.hero .hero-text{max-width:100%}.hero .ruby{position:relative;display:block;width:calc(100% + 44px);margin:15px -22px 0;height:auto;mask-image:linear-gradient(transparent,#000 10%)}}
+.hero canvas.ruby{left:auto;right:0;top:0;bottom:auto;object-fit:contain;opacity:1}@media(max-width:850px){.hero canvas.ruby{width:calc(100% + 44px);height:auto;position:relative}}
+.person{display:flex;align-items:center;gap:24px;border-left:3px solid #ef3550}.person img{width:148px;aspect-ratio:1;object-fit:cover;border-radius:16px;box-shadow:0 8px 22px #0004}.person h2{margin:6px 0}.person strong{display:block;margin-bottom:6px}.person .sub{font-size:15px}#studentForm{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}#studentForm label{margin:0;min-width:0}#studentForm button{grid-column:1/-1;justify-content:center}@media(max-width:560px){.person{flex-direction:column;text-align:center;gap:14px}#studentForm{grid-template-columns:1fr}}
+aside-faculty{display:flex;align-items:center;gap:12px;margin:16px 0;padding:10px 14px;border-left:2px solid var(--border);font-size:15px}
+aside-faculty img{width:48px;height:48px;border-radius:50%}
+aside-faculty small{display:block;color:var(--muted);margin-top:3px;font-size:14px}
+.studentCard{margin-top:20px;padding:clamp(18px,4vw,38px);overflow-wrap:anywhere}.studentCard .row{justify-content:space-between}.studentCard h2{font-size:clamp(28px,4vw,44px);margin:18px 0 6px}.studentCard .grid{border-top:1px solid var(--border);margin-top:24px;padding-top:22px;gap:22px}.studentCard small{display:block;margin-bottom:4px;font-size:14px}

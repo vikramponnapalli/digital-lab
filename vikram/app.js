@@ -85,53 +85,79 @@ intro()
 function show(open){q('section').hidden=!open;q('#launch').hidden=open;(open?input:q('#launch')).focus()}
 q('#launch').onclick=()=>show(true);q('#close').onclick=()=>show(false);root.onkeydown=e=>{if(e.key==='Escape')show(false)}
 const Voice=window.SpeechRecognition||window.webkitSpeechRecognition
-const wake=q('#wake'),hint=q('#micstate')
-let listening=false,rec=null,retry
+const wake=q('#wake'),hint=q('#micstate'),launcher=q('#launch')
+const mic=document.createElement('button')
+mic.style.cssText='position:fixed;right:16px;bottom:76px;z-index:91;max-width:calc(100vw - 32px);font-size:13px;border:1px solid #61bfed;background:#102747;color:white'
+root.append(mic)
+let listening=false,rec=null,retry,pending,failures=0
 function label(message){
  wake.textContent=listening?'Disable voice wake':'Enable voice wake'
  wake.setAttribute('aria-pressed',String(listening))
  hint.textContent=message
- q('#launch').textContent=(listening?'🎙 ':'✦ ')+'F.R.I.D.A.Y.'+(listening?' · Mic on':'')
+ mic.textContent=listening?message+' · Stop':'🎙 Enable “Hey Friday”'
+ mic.hidden=!launcher.hidden?false:true
 }
 function silence(){
- clearTimeout(retry)
+ clearTimeout(retry);clearTimeout(pending)
  const old=rec;rec=null
  if(old)old.abort()
 }
 function disable(message='Voice wake off'){
  listening=false;silence();label(message)
 }
+function issue(message){
+ disable(message);show(true);tab('prefs');hint.textContent=message
+}
 function listen(){
  if(!listening||document.hidden||rec||!q('section').hidden)return
  try{
  const r=rec=new Voice()
- r.lang=opts.lang;r.continuous=true;r.interimResults=false
+ r.lang=opts.lang;r.continuous=true;r.interimResults=true;r.maxAlternatives=3
+ label('Starting mic')
+ r.onstart=()=>{if(r===rec)label('Listening for “Friday”')}
+ r.onspeechstart=()=>{if(r===rec)label('Hearing speech')}
  r.onresult=e=>{
  if(r!==rec||document.hidden)return
- for(let i=e.resultIndex;i<e.results.length;i++){
- if(/\bfri ?day\b|ఫ్రైడే/i.test(e.results[i][0].transcript)){heard(e.results[i][0].transcript);break}
+ failures=0
+ for(let i=e.resultIndex||0;i<e.results.length;i++){
+ const candidates=Array.from(e.results[i],v=>v.transcript.trim())
+ const match=/\b(?:fri[ -]?day|fry[ -]?day|fridai)\b|ఫ్రైడే|ఫ్రైడై/i
+ const text=candidates.find(v=>match.test(v))
+ clearTimeout(pending)
+ if(!text){label('Listening for “Friday”');continue}
+ const activate=()=>{if(rec===r&&!document.hidden)heard('Friday '+text.slice(text.match(match).index+text.match(match)[0].length).replace(/^[.,!?\s]+/,''))}
+ if(e.results[i].isFinal!==false){activate();return}
+ pending=setTimeout(activate,900)
  }}
- r.onerror=e=>{if(rec===r&&e.error!=='no-speech')disable('Voice unavailable ('+e.error+'). Check microphone permission or use the chat button.')}
- r.onend=()=>{if(rec===r){rec=null;retry=setTimeout(listen,800)}}
+ r.onerror=e=>{
+ if(r!==rec||e.error==='no-speech')return
+ const msg={'not-allowed':'Microphone blocked. Allow the microphone in site settings and retry.','service-not-allowed':'Speech service blocked by the browser. Try Chrome.','audio-capture':'No microphone detected. Check your input device.','network':'Speech service could not connect. Check the connection and retry.','language-not-supported':'Choose English in Voice and try again.'}
+ issue(msg[e.error]||'Speech recognition stopped: '+e.error+'. Try enabling it again.')
+ }
+ const start=Date.now()
+ r.onend=()=>{if(rec!==r)return;rec=null;failures=Date.now()-start<1500?failures+1:0;if(failures>2)return issue('Speech keeps stopping. Check your browser microphone settings.');label('Restarting mic');retry=setTimeout(listen,450)}
  r.start()
- }catch{disable('Could not start voice wake. Try the chat button.')}
+ }catch{issue('Could not start speech recognition. Try the Speak button.')}
 }
 function updateVoice(){
+ mic.hidden=!q('section').hidden
  if(!listening)return
- if(document.hidden||!q('section').hidden){silence();label('Mic paused. Close chat to listen for “Friday”.')}
- else {label('Listening for “Friday”');listen()}
+ if(document.hidden||!q('section').hidden){silence();label('Wake paused. Close chat to listen for “Friday”.')}
+ else listen()
 }
 const openPanel=show
 show=function(open){openPanel(open);updateVoice()}
-if(!Voice){wake.disabled=true;wake.textContent='Voice wake unavailable in this browser'}
 wake.onclick=()=>{
  if(listening)return disable()
- if(!confirm('Enable the microphone while this tab is visible and chat is closed? Your browser may send audio to its speech service. The lab does not save audio or transcripts. Say “Friday” to open chat. Turn off in chat or reload to stop.'))return
- listening=true;show(false)
+ if(!Voice)return issue('Voice recognition unavailable. Try Chrome or type a question.')
+ if(!confirm('Enable “Hey Friday” and spoken greetings until reload? The microphone listens while this tab is visible and chat is closed. Your browser may send speech to its recognition service. Click Stop to turn off wake listening.'))return
+ failures=0;listening=true;show(false)
 }
+mic.onclick=()=>wake.click()
+label('Tap Enable voice wake to start.')
+if(!Voice){wake.disabled=true;wake.textContent='Speech unavailable in this browser';mic.hidden=true;mic.style.display='none'}
 document.addEventListener('visibilitychange',updateVoice)
 window.addEventListener('pagehide',()=>disable())
-
 function lock(on){busy=on;q('#send').disabled=on;q('#stop').hidden=!on}
 function stop(){partial=null;worker?.terminate();worker=null;ready=false;lock(false);if(!input.value)input.value=last;status.textContent='Stopped. You can retry.'}
 q('#stop').onclick=stop;q('#clear').onclick=()=>{if(busy)stop();history=[];save('fridayMessages',[]);hush();last='';input.value='';intro()}
@@ -236,7 +262,7 @@ q('#wake').hidden=true
 function tab(id){
 deck.hidden=id==='chat'
 for(let n of [log,status,q('form'),q('footer')])n.hidden=!deck.hidden
-wake.hidden=id!=='prefs'
+wake.hidden=id!=='prefs'&&id!=='chat'
 if(id==='plan')planner()
 if(id==='study')study()
 if(id==='prefs')settings()
@@ -250,8 +276,8 @@ if(!opts.audio||!window.AudioContext)return
 try{ctx??=new AudioContext();ctx.resume();let osc=ctx.createOscillator(),gain=ctx.createGain();osc.connect(gain);gain.connect(ctx.destination);osc.frequency.setValueAtTime(320,ctx.currentTime);osc.frequency.exponentialRampToValueAtTime(1120,ctx.currentTime+.16);gain.gain.setValueAtTime(.035,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.21);osc.start();osc.stop(ctx.currentTime+.22)}catch{}
 }
 function hush(){synth?.cancel();speech=false;level=0}
-function say(t){
-if(!opts.audio||!synth||document.hidden)return
+function say(t,wakeGreeting=false){
+if((!opts.audio&&!wakeGreeting)||!synth||document.hidden)return
 hush();let u=new SpeechSynthesisUtterance(t);u.lang=opts.lang
 let voices=synth.getVoices().filter(v=>v.lang.startsWith(opts.lang.slice(0,2)))
 u.voice=voices.find(v=>v.name===opts.voice)||voices.find(v=>/female|zira|heera|samantha|susan|veena|neerja|shruti/i.test(v.name))||voices[0]||null
@@ -276,7 +302,7 @@ q('#test').onclick=()=>{if(!opts.audio)q('#audio').click();else say(opts.lang===
 }
 function command(t){
 let key=t.toLowerCase().replace(/^(hey )?(fri ?day|ఫ్రైడే)[, .!]*/i,'').trim().replace(/[.!?]+$/,'')
-if(!key){tab('chat');bubble('Yes Boss, how can I help you?');say('Yes Boss, how can I help you?');return true}
+if(!key){tab('chat');bubble('Yes Boss, how can I help you?');say('Yes Boss, how can I help you?',listening);return true}
 if(/^(stop|stop speaking|ఆపు)$/.test(key)){hush();if(busy)stop();return true}
 if(/^(close|close assistant|మూసివేయి)$/.test(key)){show(false);return true}
 if(/^(open )?(ds|d s|data science|డిఎస్)( ఓపెన్ చేయి)?$/.test(key)&&/open|ఓపెన్/.test(key)){location.assign('https://vikramponnapalli.github.io/ds_lab_enhanced/');return true}

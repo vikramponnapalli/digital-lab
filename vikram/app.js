@@ -61,3 +61,66 @@ async function openFile(id){let f=await perform('readonly',s=>s.get(id));if(!f)r
 async function deleteFile(id){await perform('readwrite',s=>s.delete(id));listFiles();toast('File removed')}
 function render(){stopCode();active=pages.some(p=>p[0]===location.hash.slice(1))?location.hash.slice(1):'home';$('#nav').innerHTML=pages.map(p=>`<a class="nav-item ${active===p[0]?'active':''}" href="#${p[0]}" ${active===p[0]?'aria-current="page"':''}><span class="nav-ico">${p[1]}</span>${p[2]}</a>`).join('');$('#crumb').textContent=pages.find(p=>p[0]===active)[3];$('#student').textContent=profile.name;$('#content').innerHTML=({profiles:people,home,subjects,cloud:cloudPage,skills,hackathons,projects,careers})[active]();$('#sidebar').classList.remove('open');if(active==='subjects')listFiles();if(active==='skills'&&skill==='lab')$('#code').addEventListener('input',e=>save('code'+lab,e.target.value))}
 $('#menu').onclick=()=>$('#sidebar').classList.toggle('open');$('#profile').onclick=profileForm;$('#searchButton').onclick=openSearch;$('#theme').onclick=()=>{document.body.classList.toggle('light');save('light',document.body.classList.contains('light'))};if(read('light',false))document.body.classList.add('light');window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openSearch()}});
+
+;(()=>{
+const host=document.createElement('div')
+document.body.append(host)
+const root=host.attachShadow({mode:'open'})
+root.innerHTML=`<style>
+*{box-sizing:border-box}button,textarea,a{font:inherit}button,a{cursor:pointer;border:0;border-radius:10px;padding:10px;color:#dcecff;background:#213458;text-decoration:none}button:hover,a:hover{filter:brightness(1.2)}button:disabled{opacity:.55;cursor:wait}
+:host{font:15px/1.45 system-ui;color:#edf5ff}
+#launch,section{position:fixed;right:16px;bottom:18px;z-index:90;box-shadow:0 12px 42px #0006}
+#launch,#send{background:linear-gradient(125deg,#c11c42,#8b1244);border:1px solid #ff7389;color:white;font-weight:700}#launch{border-radius:26px;padding:13px 20px}
+section{width:min(415px,calc(100vw - 32px));height:min(620px,85dvh);background:#0b162b;border:1px solid #4272a4;border-radius:20px;display:flex;flex-direction:column;overflow:hidden}
+[hidden]{display:none!important}header,footer,form{display:flex;align-items:center;gap:8px;padding:12px}header{background:linear-gradient(115deg,#143466,#41142e)}header b{flex:1;font-size:18px}header button{padding:6px 10px}
+#log{overflow:auto;flex:1;padding:14px;overscroll-behavior:contain}p{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:#192d4e;border-radius:14px;margin:0 0 12px}.me{background:#63203d;margin-left:28px}small{color:#bdd3ed;display:block;padding:0 14px;font-size:13px}textarea{resize:none;flex:1;min-width:0;background:#071223;color:white;border:1px solid #4a688c;border-radius:10px;padding:10px}footer{font-size:13px;padding-top:0}#log button{margin:3px;font-size:14px}button:focus-visible,a:focus-visible{outline:2px solid cyan}
+</style><button id="launch">✦ Ask AI</button><section hidden aria-label="Study assistant"><header><b>✦ Lab Assistant</b><button id="clear">Clear</button><button id="close" aria-label="Close">✕</button></header><div id="log" role="log"></div><small id="status" role="status"></small><form><textarea maxlength="1800" required rows="2" aria-label="Question" placeholder="Ask a question…"></textarea><button id="send">Send</button></form><footer><button id="stop" hidden>Stop</button><button id="copy">Copy question</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a></footer></section>`
+const q=s=>root.querySelector(s),log=q('#log'),input=q('textarea'),status=q('#status')
+let worker,busy=false,history=[],last='',ready=false
+function bubble(t,user=false){let p=document.createElement('p');p.textContent=t;if(user)p.className='me';log.append(p);log.scrollTop=log.scrollHeight}
+function intro(){log.replaceChildren();bubble('Hi! Ask me about coding, course topics or general questions. I’m a small local AI and can make mistakes. Verify important answers.')
+for(let t of ['Explain PCA with an example','How does cloud storage work?','Explain loops in Python']){let b=document.createElement('button');b.textContent=t;b.onclick=()=>{input.value=t;input.focus()};log.append(b)}
+status.textContent=ready?'Ready on this device':'First use downloads several hundred MB from Hugging Face. Questions stay in this tab.'}
+intro()
+function show(open){q('section').hidden=!open;q('#launch').hidden=open;(open?input:q('#launch')).focus()}
+q('#launch').onclick=()=>show(true);q('#close').onclick=()=>show(false);root.onkeydown=e=>{if(e.key==='Escape')show(false)}
+function lock(on){busy=on;q('#send').disabled=on;q('#stop').hidden=!on}
+function stop(){worker?.terminate();worker=null;ready=false;lock(false);if(!input.value)input.value=last;status.textContent='Stopped. You can retry.'}
+q('#stop').onclick=stop;q('#clear').onclick=()=>{if(busy)stop();history=[];last='';input.value='';intro()}
+q('#copy').onclick=async()=>{let t=input.value.trim()||last;if(!t)return input.focus();try{await navigator.clipboard.writeText(t);status.textContent='Question copied. Paste it into ChatGPT.'}catch{input.value=t;input.select();status.textContent='Press Ctrl+C to copy.'}}
+function runLocal(){
+let pipe
+self.onmessage=async({data})=>{
+try{
+if(!pipe){
+const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2')
+env.allowLocalModels=false
+env.backends.onnx.wasm.numThreads=1
+const device=navigator.gpu&&await navigator.gpu.requestAdapter().catch(()=>null)?'webgpu':'wasm'
+let opts={dtype:'q4',device,progress_callback:p=>{if(p.status==='progress'&&p.total>1000000)postMessage({status:'Loading '+p.file+' · '+Math.round(p.progress)+'%'})}}
+const load=()=>pipeline('text-generation','onnx-community/Qwen2.5-0.5B-Instruct',opts)
+try{pipe=await load()}catch(e){if(device==='wasm')throw e;opts.device='wasm';pipe=await load()}
+}
+postMessage({status:'Writing an answer…'})
+let result=await pipe(data,{max_new_tokens:300,do_sample:false})
+postMessage({answer:result[0].generated_text.at(-1).content})
+}catch(e){postMessage({error:true})}
+}}
+function fail(){stop();status.textContent='Local AI could not run. Check memory and internet, or copy your question and open ChatGPT.'}
+q('form').onsubmit=e=>{
+e.preventDefault();let text=input.value.trim();if(!text||busy)return
+if(!worker&&!confirm('Load Qwen 0.5B on this device? The initial download is several hundred MB and can take a few minutes.'))return
+last=text;input.value='';bubble(text,true);lock(true);status.textContent=ready?'Thinking…':'Starting local AI…'
+try{
+if(!worker){
+let url=URL.createObjectURL(new Blob(['('+runLocal.toString()+')()'],{type:'text/javascript'}))
+worker=new Worker(url,{type:'module'});URL.revokeObjectURL(url)
+worker.onerror=fail
+worker.onmessage=({data:d})=>{if(d.status){status.textContent=d.status;return}if(!d.answer)return fail()
+ready=true;bubble(d.answer);history.push({role:'user',content:last},{role:'assistant',content:d.answer});history=history.slice(-4);lock(false);status.textContent='Local AI · Check important answers.'}
+}
+let lesson=active==='subjects'?data[subject].units.map(u=>u[0]).join(', '):active
+worker.postMessage([{role:'system',content:'You are a helpful study tutor. Answer clearly with examples. Say when unsure. Current section: '+lesson},...history,{role:'user',content:text}])
+}catch{fail()}}
+input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();q('form').requestSubmit()}}
+})()

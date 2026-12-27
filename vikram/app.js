@@ -80,21 +80,21 @@ let worker,busy=false,history=[],last='',ready=false
 function bubble(t,user=false){let p=document.createElement('p');p.textContent=t;if(user)p.className='me';log.append(p);log.scrollTop=log.scrollHeight}
 function intro(){log.replaceChildren();bubble('Hi! Ask me about coding, course topics or general questions. I’m a small local AI and can make mistakes. Verify important answers.')
 for(let t of ['Explain PCA with an example','How does cloud storage work?','Explain loops in Python']){let b=document.createElement('button');b.textContent=t;b.onclick=()=>{input.value=t;input.focus()};log.append(b)}
-status.textContent=ready?'Ready on this device':'First use downloads several hundred MB from Hugging Face. Questions stay in this tab.'}
+status.textContent=ready?'Ready on this device':'Quick answers work immediately. Other questions need a one-time model download of several hundred MB. Questions stay in this tab.'}
 intro()
 function show(open){q('section').hidden=!open;q('#launch').hidden=open;(open?input:q('#launch')).focus()}
 q('#launch').onclick=()=>show(true);q('#close').onclick=()=>show(false);root.onkeydown=e=>{if(e.key==='Escape')show(false)}
 function lock(on){busy=on;q('#send').disabled=on;q('#stop').hidden=!on}
-function stop(){worker?.terminate();worker=null;ready=false;lock(false);if(!input.value)input.value=last;status.textContent='Stopped. You can retry.'}
+function stop(){partial=null;worker?.terminate();worker=null;ready=false;lock(false);if(!input.value)input.value=last;status.textContent='Stopped. You can retry.'}
 q('#stop').onclick=stop;q('#clear').onclick=()=>{if(busy)stop();history=[];last='';input.value='';intro()}
 q('#copy').onclick=async()=>{let t=input.value.trim()||last;if(!t)return input.focus();try{await navigator.clipboard.writeText(t);status.textContent='Question copied. Paste it into ChatGPT.'}catch{input.value=t;input.select();status.textContent='Press Ctrl+C to copy.'}}
 function runLocal(){
-let pipe
+let pipe,Streamer
 self.onmessage=async({data})=>{
 try{
 if(!pipe){
-const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2')
-env.allowLocalModels=false
+const {pipeline,env,TextStreamer}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2')
+Streamer=TextStreamer;env.allowLocalModels=false
 env.backends.onnx.wasm.numThreads=1
 const device=navigator.gpu&&await navigator.gpu.requestAdapter().catch(()=>null)?'webgpu':'wasm'
 let opts={dtype:'q4',device,progress_callback:p=>{if(p.status==='progress'&&p.total>1000000)postMessage({status:'Loading '+p.file+' · '+Math.round(p.progress)+'%'})}}
@@ -102,13 +102,39 @@ const load=()=>pipeline('text-generation','onnx-community/Qwen2.5-0.5B-Instruct'
 try{pipe=await load()}catch(e){if(device==='wasm')throw e;opts.device='wasm';pipe=await load()}
 }
 postMessage({status:'Writing an answer…'})
-let result=await pipe(data,{max_new_tokens:300,do_sample:false})
+const streamer=new Streamer(pipe.tokenizer,{skip_prompt:true,skip_special_tokens:true,callback_function:chunk=>{if(chunk)postMessage({chunk})}})
+let result=await pipe(data,{streamer,max_new_tokens:/detailed|long answer|program|code|marks|essay|step by step/i.test(data.at(-1).content)?300:144,do_sample:false})
 postMessage({answer:result[0].generated_text.at(-1).content})
 }catch(e){postMessage({error:true})}
 }}
 function fail(){stop();status.textContent='Local AI could not run. Check memory and internet, or copy your question and open ChatGPT.'}
+let partial=null
+const quick={
+'hi':'Hi! What would you like to study?',
+'hello':'Hello! Ask me a coding or course question.',
+'hey':'Hey! What can I help you with?',
+'pca':'Principal Component Analysis (PCA) reduces the number of variables while keeping as much variation as possible. For example, two correlated measurements like height and arm span can be combined into one component that captures overall size.',
+'cloud storage':'Cloud storage keeps files on remote servers. You upload a file through an app or API. The service stores it and checks permissions when you retrieve it. For example, a PDF uploaded on your laptop can be opened from your phone.',
+'loops in python':'A for loop goes through items. A while loop repeats while a condition is true.\n\nfor i in range(3):\n    print(i)\n\nOutput: 0, 1, 2 on separate lines.',
+'cloud computing':'Cloud computing delivers resources such as servers, storage and databases over a network on demand. For example, you can rent a virtual machine to run a website.',
+'data science':'Data science uses statistics, programming and domain knowledge to extract insights from data. For example, a college can analyse attendance patterns to identify students who may need support.',
+'machine learning':'Machine learning uses examples to learn patterns and make predictions. A spam filter learns from messages labelled spam or legitimate.',
+'virtualization':'Virtualization lets one physical computer run multiple isolated virtual machines. A hypervisor shares CPU, memory and storage among them.',
+'entropy':'In decision trees, entropy measures class uncertainty. A pure node has zero entropy. A 50–50 binary split has one bit of entropy.',
+'decision tree':'A decision tree predicts an outcome by asking a series of feature-based questions. Each branch represents an answer and each leaf gives a prediction.',
+'eda':'Exploratory data analysis (EDA) uses summary statistics and plots to find patterns, missing values and unusual observations before modelling.'
+}
+function fastAnswer(text){
+let key=text.toLowerCase().trim().replace(/[?!.]+$/,'').replace(/^(what is |explain |define |how does )/,'').replace(/^(a |an )/,'').replace(/ (with an example|work)$/,'').trim()
+if(key==='principal component analysis')key='pca'
+if(key==='exploratory data analysis')key='eda'
+return Object.hasOwn(quick,key)?quick[key]:null
+}
 q('form').onsubmit=e=>{
 e.preventDefault();let text=input.value.trim();if(!text||busy)return
+partial=null
+let short=fastAnswer(text)
+if(short){last=text;input.value='';bubble(text,true);bubble(short);history=[{role:'user',content:text},{role:'assistant',content:short}];status.textContent='Quick answer · Built-in study notes';return}
 if(!worker&&!confirm('Load Qwen 0.5B on this device? The initial download is several hundred MB and can take a few minutes.'))return
 last=text;input.value='';bubble(text,true);lock(true);status.textContent=ready?'Thinking…':'Starting local AI…'
 try{
@@ -116,11 +142,12 @@ if(!worker){
 let url=URL.createObjectURL(new Blob(['('+runLocal.toString()+')()'],{type:'text/javascript'}))
 worker=new Worker(url,{type:'module'});URL.revokeObjectURL(url)
 worker.onerror=fail
-worker.onmessage=({data:d})=>{if(d.status){status.textContent=d.status;return}if(!d.answer)return fail()
-ready=true;bubble(d.answer);history.push({role:'user',content:last},{role:'assistant',content:d.answer});history=history.slice(-4);lock(false);status.textContent='Local AI · Check important answers.'}
+worker.onmessage=({data:d})=>{if(d.status){status.textContent=d.status;return}if(d.chunk){if(!partial){bubble('');partial=log.lastElementChild}partial.textContent+=d.chunk;log.scrollTop=log.scrollHeight;return}if(!d.answer)return fail()
+ready=true;if(partial)partial.textContent=d.answer;else bubble(d.answer);partial=null;history.push({role:'user',content:last},{role:'assistant',content:d.answer});history=history.slice(-4);lock(false);status.textContent='Local AI · Check important answers.'}
 }
 let lesson=active==='subjects'?data[subject].units.map(u=>u[0]).join(', '):active
-worker.postMessage([{role:'system',content:'You are a helpful study tutor. Answer clearly with examples. Say when unsure. Current section: '+lesson},...history,{role:'user',content:text}])
+worker.postMessage([{role:'system',content:'You are a helpful study tutor. Answer in 2-4 clear sentences unless more detail is requested. Say when unsure. Current section: '+lesson},...history.slice(-2),{role:'user',content:text}])
 }catch{fail()}}
 input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();q('form').requestSubmit()}}
 })()
+

@@ -74,16 +74,64 @@ root.innerHTML=`<style>
 section{width:min(415px,calc(100vw - 32px));height:min(620px,85dvh);background:#0b162b;border:1px solid #4272a4;border-radius:20px;display:flex;flex-direction:column;overflow:hidden}
 [hidden]{display:none!important}header,footer,form{display:flex;align-items:center;gap:8px;padding:12px}header{background:linear-gradient(115deg,#143466,#41142e)}header b{flex:1;font-size:18px}header button{padding:6px 10px}
 #log{overflow:auto;flex:1;padding:14px;overscroll-behavior:contain}p{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:#192d4e;border-radius:14px;margin:0 0 12px}.me{background:#63203d;margin-left:28px}small{color:#bdd3ed;display:block;padding:0 14px;font-size:13px}textarea{resize:none;flex:1;min-width:0;background:#071223;color:white;border:1px solid #4a688c;border-radius:10px;padding:10px}footer{font-size:13px;padding-top:0}#log button{margin:3px;font-size:14px}button:focus-visible,a:focus-visible{outline:2px solid cyan}
-</style><button id="launch">✦ Ask AI</button><section hidden aria-label="Study assistant"><header><b>✦ Lab Assistant</b><button id="clear">Clear</button><button id="close" aria-label="Close">✕</button></header><div id="log" role="log"></div><small id="status" role="status"></small><form><textarea maxlength="1800" required rows="2" aria-label="Question" placeholder="Ask a question…"></textarea><button id="send">Send</button></form><footer><button id="stop" hidden>Stop</button><button id="copy">Copy question</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a></footer></section>`
+</style><button id="launch">✦ F.R.I.D.A.Y.</button><section hidden aria-label="F.R.I.D.A.Y. study assistant"><header><b>✦ F.R.I.D.A.Y.</b><button id="clear">Clear</button><button id="close" aria-label="Close">✕</button></header><button id="wake" aria-pressed="false">Enable voice wake</button><small id="micstate" role="status"></small><div id="log" role="log"></div><small id="status" role="status"></small><form><textarea maxlength="1800" required rows="2" aria-label="Question" placeholder="Ask a question…"></textarea><button id="send">Send</button></form><footer><button id="stop" hidden>Stop</button><button id="copy">Copy question</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a></footer></section>`
 const q=s=>root.querySelector(s),log=q('#log'),input=q('textarea'),status=q('#status')
 let worker,busy=false,history=[],last='',ready=false
 function bubble(t,user=false){let p=document.createElement('p');p.textContent=t;if(user)p.className='me';log.append(p);log.scrollTop=log.scrollHeight}
-function intro(){log.replaceChildren();bubble('Hi! Ask me about coding, course topics or general questions. I’m a small local AI and can make mistakes. Verify important answers.')
+function intro(){log.replaceChildren();bubble('I’m F.R.I.D.A.Y. — Female Replacement Intelligent Digital Assistant Youth. Ask me about coding, course topics or general questions. I’m a small local AI and can make mistakes. Verify important answers.')
 for(let t of ['Explain PCA with an example','How does cloud storage work?','Explain loops in Python']){let b=document.createElement('button');b.textContent=t;b.onclick=()=>{input.value=t;input.focus()};log.append(b)}
 status.textContent=ready?'Ready on this device':'Quick answers work immediately. Other questions need a one-time model download of several hundred MB. Questions stay in this tab.'}
 intro()
 function show(open){q('section').hidden=!open;q('#launch').hidden=open;(open?input:q('#launch')).focus()}
 q('#launch').onclick=()=>show(true);q('#close').onclick=()=>show(false);root.onkeydown=e=>{if(e.key==='Escape')show(false)}
+const Voice=window.SpeechRecognition||window.webkitSpeechRecognition
+const wake=q('#wake'),hint=q('#micstate')
+let listening=false,rec=null,retry
+function label(message){
+ wake.textContent=listening?'Disable voice wake':'Enable voice wake'
+ wake.setAttribute('aria-pressed',String(listening))
+ hint.textContent=message
+ q('#launch').textContent=(listening?'🎙 ':'✦ ')+'F.R.I.D.A.Y.'+(listening?' · Mic on':'')
+}
+function silence(){
+ clearTimeout(retry)
+ const old=rec;rec=null
+ if(old)old.abort()
+}
+function disable(message='Voice wake off'){
+ listening=false;silence();label(message)
+}
+function listen(){
+ if(!listening||document.hidden||rec||!q('section').hidden)return
+ try{
+ const r=rec=new Voice()
+ r.lang='en-IN';r.continuous=true;r.interimResults=true
+ r.onresult=e=>{
+ if(r!==rec||document.hidden)return
+ for(let i=e.resultIndex;i<e.results.length;i++){
+ if(/\b(?:friday|fri day)\b/i.test(e.results[i][0].transcript)){show(true);break}
+ }}
+ r.onerror=e=>{if(rec===r&&e.error!=='no-speech')disable('Voice unavailable ('+e.error+'). Check microphone permission or use the chat button.')}
+ r.onend=()=>{if(rec===r){rec=null;retry=setTimeout(listen,800)}}
+ r.start()
+ }catch{disable('Could not start voice wake. Try the chat button.')}
+}
+function updateVoice(){
+ if(!listening)return
+ if(document.hidden||!q('section').hidden){silence();label('Mic paused. Close chat to listen for “Friday”.')}
+ else {label('Listening for “Friday”');listen()}
+}
+const openPanel=show
+show=function(open){openPanel(open);updateVoice()}
+if(!Voice){wake.disabled=true;wake.textContent='Voice wake unavailable in this browser'}
+wake.onclick=()=>{
+ if(listening)return disable()
+ if(!confirm('Enable the microphone while this tab is visible and chat is closed? Your browser may send audio to its speech service. The lab does not save audio or transcripts. Say “Friday” to open chat. Turn off in chat or reload to stop.'))return
+ listening=true;show(false)
+}
+document.addEventListener('visibilitychange',updateVoice)
+window.addEventListener('pagehide',()=>disable())
+
 function lock(on){busy=on;q('#send').disabled=on;q('#stop').hidden=!on}
 function stop(){partial=null;worker?.terminate();worker=null;ready=false;lock(false);if(!input.value)input.value=last;status.textContent='Stopped. You can retry.'}
 q('#stop').onclick=stop;q('#clear').onclick=()=>{if(busy)stop();history=[];last='';input.value='';intro()}
@@ -110,6 +158,9 @@ postMessage({answer:result[0].generated_text.at(-1).content})
 function fail(){stop();status.textContent='Local AI could not run. Check memory and internet, or copy your question and open ChatGPT.'}
 let partial=null
 const quick={
+'friday':'Yes, Boss! How can I help?',
+'who are you':'I’m F.R.I.D.A.Y. — Female Replacement Intelligent Digital Assistant Youth.',
+'friday full form':'Female Replacement Intelligent Digital Assistant Youth',
 'hi':'Hi! What would you like to study?',
 'hello':'Hello! Ask me a coding or course question.',
 'hey':'Hey! What can I help you with?',
@@ -146,7 +197,7 @@ worker.onmessage=({data:d})=>{if(d.status){status.textContent=d.status;return}if
 ready=true;if(partial)partial.textContent=d.answer;else bubble(d.answer);partial=null;history.push({role:'user',content:last},{role:'assistant',content:d.answer});history=history.slice(-4);lock(false);status.textContent='Local AI · Check important answers.'}
 }
 let lesson=active==='subjects'?data[subject].units.map(u=>u[0]).join(', '):active
-worker.postMessage([{role:'system',content:'You are a helpful study tutor. Answer in 2-4 clear sentences unless more detail is requested. Say when unsure. Current section: '+lesson},...history.slice(-2),{role:'user',content:text}])
+worker.postMessage([{role:'system',content:'You are F.R.I.D.A.Y., a helpful study tutor. Answer in 2-4 clear sentences unless more detail is requested. Say when unsure. Current section: '+lesson},...history.slice(-2),{role:'user',content:text}])
 }catch{fail()}}
 input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();q('form').requestSubmit()}}
 })()

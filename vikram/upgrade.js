@@ -74,3 +74,26 @@ const prevSubjects=subjects,prevHome=home
 subjects=()=>prevSubjects().replace('<div class="tabs">',teacher+'<div class="tabs">')
 home=()=>prevHome()+people()
 render()
+
+const experimentOne = [
+'Install VirtualBox for your host operating system.',
+'Obtain the Ubuntu 14.04 LTS ISO specified in the lab.',
+'Create a new Linux virtual machine. Select Ubuntu (64-bit).',
+'Allocate 2 GB (2048 MB) of RAM.',
+'Create a virtual hard disk using the VDI format.',
+'Select dynamically allocated storage and set the virtual capacity to 200 GB.',
+'In Settings → Storage, attach the Ubuntu ISO to the virtual optical drive.',
+'Start the virtual machine and boot from the ISO.',
+'Choose Install Ubuntu, then configure the time zone, keyboard and user account.',
+'Remove the installation ISO when prompted and restart. Verify that Ubuntu boots from the virtual disk.'
+]
+function ccExperiments(){
+ return `<section class="panel" id="cc-experiments"><h2>Experiments</h2><h3>Experiment 1 · Create an Ubuntu virtual machine in VirtualBox</h3><p class="sub">Ubuntu 14.04 LTS · 2 GB RAM · 200 GB virtual disk</p><div class="actions" style="margin-top:15px"><button class="primary" onclick="openCCLab()">View experiment</button><a class="secondary" href="./CC-Lab-1.docx" download="CC Lab 1.docx">Download lab with screenshots · DOCX</a></div></section>`
+}
+function openCCLab(){
+ dialog(`<h2>Cloud Computing · Experiment 1</h2><p>Create an Ubuntu 14.04 LTS virtual machine in VirtualBox with 2 GB RAM and a dynamically allocated 200 GB virtual disk.</p><p class="sub">This exercise uses a local virtual machine to illustrate infrastructure provisioning. The Ubuntu version is the legacy release specified in the handout.</p>${experimentOne.map((step,i)=>`<label class="check"><input style="flex:none" type="checkbox" ${read('ccLabOne'+i,false)?'checked':''} onchange="save('ccLabOne${i}',this.checked)"><span>${i+1}. ${step}</span></label>`).join('')}<a class="primary" href="./CC-Lab-1.docx" download="CC Lab 1.docx">Download original DOCX</a>`)
+}
+const ccBeforeLab=cloudPage, subjectsBeforeLab=subjects
+cloudPage=()=>ccBeforeLab().replace('<div class="tabs">',ccExperiments()+'<div class="tabs">')
+subjects=()=>subject==='cc'?subjectsBeforeLab().replace('<div class="panel">',ccExperiments()+'<div class="panel">'):subjectsBeforeLab()
+render()

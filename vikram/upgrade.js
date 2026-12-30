@@ -12,7 +12,7 @@ subjects=()=>oldSubjects().replace('<div class="panel">',library(subject==='cc')
 cloudPage=()=>oldCloud().replace('<div class="tabs">',library(true)+'<div class="tabs">')
 function quizCC(i){let a=read('answers',{});dialog(`<h2>Cloud Computing · Module ${1+Math.floor(i/10)}</h2><div class="tabs">${[1,2,3,4,5].map(n=>btn('M'+n,'quizCC('+(n-1)*10+')','secondary')).join('')}</div><b>Question ${i%10+1} of 10</b><p class="quiztext">${esc(questionsCC[i])}</p><div class="actions">${['A','B','C','D'].map(x=>btn(x,"pickCC("+i+",'"+x+"')",a[i]===x?'primary':'secondary')).join('')}</div><p class="sub">Self-practice · ${Object.keys(a).length}/50 answered on this device</p><div class="actions">${i?btn('Previous','quizCC('+(i-1)+')','secondary'):''}${i<49?btn('Next','quizCC('+(i+1)+')'):btn('Finish','closeDialog()')}</div>`)}
 function pickCC(i,x){save('answers',{...read('answers',{}),[i]:x});quizCC(i)}
-render=()=>{oldRender();$('.profile small').textContent=profile.branch;$('.avatar').textContent=profile.name.split(/\s+/).map(x=>x[0]).join('').slice(0,2)}
+render=()=>{oldRender();$('.profile small').textContent=profile.branch;$('.avatar').textContent=profile.name.trim().split(/\s+/).filter(Boolean).map(x=>x[0]).join('').slice(0,2)||'PT'}
 document.addEventListener('click',e=>{if(!e.target.closest('aside,#menu'))$('#sidebar').classList.remove('open')})
 
 const baseRender=render
@@ -67,7 +67,7 @@ profile.section=profile.section||'Data Science – Section 2'
 const teacher=`<aside-faculty><img src="faculty.webp" alt=""><div><b>S. Bosu Babu</b><small>Assistant Professor</small></div></aside-faculty>`
 function studentCard(){return `<article class="panel studentCard"><div class="row"><span class="eyebrow">Student profile</span>${btn('Edit profile','editStudent()','secondary')}</div><h2>${esc(profile.name)}</h2><p class="sub">Semester ${esc(profile.semester)} · ${esc(profile.section)}</p><div class="grid">${fields.slice(1).filter(([k])=>profile[k]&&!['semester','section'].includes(k)).map(([k,label])=>`<div><small class="sub">${label}</small><div>${esc(profile[k])}</div></div>`).join('')}</div></article>`}
 function people(){return studentCard()+teacher}
-function editStudent(){dialog('<h2>Edit student profile</h2><p class="sub">Changes are saved in this browser only.</p><form id="studentForm">'+fields.map(([k,label],i)=>`<label class="field">${label}<input name="${k}" maxlength="${k==='bio'?500:100}" value="${esc(profile[k]||'')}" ${i<2?'required':''}></label>`).join('')+'<button class="primary">Save profile</button></form>');$('#studentForm').onsubmit=e=>{e.preventDefault();profile={...profile,...Object.fromEntries(new FormData(e.target))};save('profile',profile);closeDialog();render();toast('Profile saved in this browser')}}
+function editStudent(){dialog('<h2>Edit student profile</h2><p class="sub">Changes are saved in this browser. Export a backup from Workspace data to transfer them to another device.</p><form id="studentForm">'+fields.map(([k,label],i)=>`<label class="field">${label}<input name="${k}" maxlength="${k==='bio'?500:100}" value="${esc(profile[k]||'')}" ${i<2?'required':''}></label>`).join('')+'<button class="primary">Save profile</button></form>');$('#studentForm').onsubmit=e=>{e.preventDefault();const next={...profile,...Object.fromEntries(new FormData(e.target))};if(save('profile',next)){profile=next;closeDialog();render();toast('Profile saved in this browser')}}}
 pages.push(['profiles','◉','Profiles','Profiles'])
 $('#profile').onclick=()=>go('profiles')
 const prevSubjects=subjects,prevHome=home
@@ -91,9 +91,10 @@ function ccExperiments(){
  return `<section class="panel" id="cc-experiments"><h2>Experiments</h2><h3>Experiment 1 · Create an Ubuntu virtual machine in VirtualBox</h3><p class="sub">Ubuntu 14.04 LTS · 2 GB RAM · 200 GB virtual disk</p><div class="actions" style="margin-top:15px"><button class="primary" onclick="openCCLab()">View experiment</button><a class="secondary" href="./CC-Lab-1.docx" download="CC Lab 1.docx">Download lab with screenshots · DOCX</a></div></section>`
 }
 function openCCLab(){
- dialog(`<h2>Cloud Computing · Experiment 1</h2><p>Create an Ubuntu 14.04 LTS virtual machine in VirtualBox with 2 GB RAM and a dynamically allocated 200 GB virtual disk.</p><p class="sub">This exercise uses a local virtual machine to illustrate infrastructure provisioning. The Ubuntu version is the legacy release specified in the handout.</p>${experimentOne.map((step,i)=>`<label class="check"><input style="flex:none" type="checkbox" ${read('ccLabOne'+i,false)?'checked':''} onchange="save('ccLabOne${i}',this.checked)"><span>${i+1}. ${step}</span></label>`).join('')}<a class="primary" href="./CC-Lab-1.docx" download="CC Lab 1.docx">Download original DOCX</a>`)
+ dialog(`<h2>Cloud Computing · Experiment 1</h2><p>Create an Ubuntu 14.04 LTS virtual machine in VirtualBox with 2 GB RAM and a dynamically allocated 200 GB virtual disk.</p><p class="sub">This exercise uses a local virtual machine to illustrate infrastructure provisioning. The Ubuntu version is the legacy release specified in the handout. Use an isolated VM for this legacy exercise; choose a supported Ubuntu LTS release for general use.</p>${experimentOne.map((step,i)=>`<label class="check"><input style="flex:none" type="checkbox" ${read('ccLabOne'+i,false)?'checked':''} onchange="save('ccLabOne${i}',this.checked)"><span>${i+1}. ${step}</span></label>`).join('')}<a class="primary" href="./CC-Lab-1.docx" download="CC Lab 1.docx">Download original DOCX</a>`)
 }
 const ccBeforeLab=cloudPage, subjectsBeforeLab=subjects
 cloudPage=()=>ccBeforeLab().replace('<div class="tabs">',ccExperiments()+'<div class="tabs">')
 subjects=()=>subject==='cc'?subjectsBeforeLab().replace('<div class="panel">',ccExperiments()+'<div class="panel">'):subjectsBeforeLab()
 render()
+

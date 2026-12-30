@@ -44,3 +44,12 @@ aside-faculty{display:flex;align-items:center;gap:12px;margin:16px 0;padding:10p
 aside-faculty img{width:48px;height:48px;border-radius:50%}
 aside-faculty small{display:block;color:var(--muted);margin-top:3px;font-size:14px}
 .studentCard{margin-top:20px;padding:clamp(18px,4vw,38px);overflow-wrap:anywhere}.studentCard .row{justify-content:space-between}.studentCard h2{font-size:clamp(28px,4vw,44px);margin:18px 0 6px}.studentCard .grid{border-top:1px solid var(--border);margin-top:24px;padding-top:22px;gap:22px}.studentCard small{display:block;margin-bottom:4px;font-size:14px}
+
+
+.workspace-backup{margin-top:20px}
+.workspace-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}
+.workspace-stats>div{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:14px;min-width:0}
+.workspace-stats b,.workspace-stats small{display:block;overflow-wrap:anywhere}.workspace-stats b{font-size:20px}.workspace-stats small{color:var(--muted);margin-top:4px;font-size:12px}
+.workspace-backup .check{align-items:flex-start;line-height:1.5}
+@media(max-width:480px){.workspace-stats{grid-template-columns:1fr}.workspace-backup .actions{align-items:stretch}.workspace-backup .actions button{width:100%}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
